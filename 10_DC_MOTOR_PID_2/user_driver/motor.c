@@ -68,17 +68,26 @@ extern uint32_t counter_1_A;
 float speed_1 = 0;
 float speed_2 = 0;
 
-void calculate_speed(uint8_t motor_id)
+void calculate_speed(uint8_t motor_id)//计算速度函数
 {
     if (motor_id == 1) {
         speed_1 = (float)counter_1_A / MOTOR_BIANMAQI * PI * MOTOR_WHEEL_D * 20; // 轮速 mm/s
-        counter_1_A = 0; // 计算完速度后清零计数器
+        counter_1_A = 0;             // 计算完速度后清零计数器
     }
     if (motor_id == 2) {
         // speed_2 = (float)counter_1_B / MOTOR_BIANMAQI * PI * MOTOR_WHEEL_D * 20; // 轮速 mm/s
         // counter_1_B = 0; // 计算完速度后清零计数器
     }
 }
+ 
+float Kp = 0.1;
+float Ki = 0.01;
+
+uint16_t PWN_1_duty = 0;
+float target_speed_1 = 0;
+//float target_speed_2 = 0;
+float last_error_1 = 0;//上次误差
+float current_error_1 = 0;//当前误差
 
 void MOTOR_PID_INST_IRQHandler()
 {

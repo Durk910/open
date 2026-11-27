@@ -1,0 +1,13 @@
+# 编译产物（CCS 重新 Build 会自动生成）
+**/Debug/
+*.o
+*.d
+*.out
+*.map
+*.opt
+*.cmd.genlibs
+*_linkInfo.xml
+Event.dot
+
+# IDE / 系统临时文件
+*.launches

@@ -39,7 +39,7 @@
 #include "motor.h"
 
 int status = 0;
-//123
+
 int main(void)
 {
     SYSCFG_DL_init();

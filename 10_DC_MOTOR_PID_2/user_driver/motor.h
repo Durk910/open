@@ -3,10 +3,10 @@
 
 #define PI 3.14
 
-// 编码器线数
-#define MOTOR_BIANMAQI 260
+// 编码器线数(乘了减速比)
+#define MOTOR_BIANMAQI 700//260
 // 轮胎直径 mm
-#define MOTOR_WHEEL_D 67
+#define MOTOR_WHEEL_D 67//为了算路程
 
 // G3507      TB6612
 // PB24 <--> STBY

@@ -1,6 +1,6 @@
 #include "motor.h"
 
-void motor_init(uint8_t motor_id)
+void motor_init(uint8_t motor_id)//电机初始化函数
 {
     DL_GPIO_setPins(DC_MOTOR_STBY_PORT, DC_MOTOR_STBY_PIN);
     if(motor_id == 1){
@@ -17,7 +17,7 @@ void motor_init(uint8_t motor_id)
     NVIC_EnableIRQ(MOTOR_PID_INST_INT_IRQN);
 }
 
-void motor_set_duty(uint8_t motor_id, uint32_t duty)
+void motor_set_duty(uint8_t motor_id, uint32_t duty)//设置电机占空比函数
 {
     if(duty > 4000){
         duty = 4000;
@@ -80,14 +80,41 @@ void calculate_speed(uint8_t motor_id)//计算速度函数
     }
 }
  
-float Kp = 0.1;
-float Ki = 0.01;
+float Kp = 0.5;
+float Ki = 0.4;
 
-uint16_t PWN_1_duty = 0;
+uint16_t PWN_1_duty = 0;  //电机1的PWM占空比
 float target_speed_1 = 0;
 //float target_speed_2 = 0;
-float last_error_1 = 0;//上次误差
+float last_error_1 = 0;   //上次误差
 float current_error_1 = 0;//当前误差
+
+//增量pid公式
+void motor_PID_control(uint8_t motor_id)
+{
+    float error;
+    if (motor_id == 1)
+     {  
+        error = target_speed_1 - speed_1;
+    //current_error_1 = target_speed_1 - speed_1;
+        current_error_1 = error;
+        PWN_1_duty += (uint16_t)(Kp * (current_error_1-last_error_1) + Ki * (current_error_1));
+        last_error_1 = current_error_1;
+        motor_set_duty(motor_id, PWN_1_duty);
+
+      /*  if (PWN_1_duty > 4000) {
+            PWN_1_duty = 4000;
+        } else if (PWN_1_duty < 0) {
+            PWN_1_duty = 0;
+        }
+      */
+    }
+    else if (motor_id == 2) {
+        // Similar PID control logic for motor 2 can be implemented here
+    }
+}
+
+
 
 void MOTOR_PID_INST_IRQHandler()
 {

@@ -39,6 +39,7 @@
 #include "motor.h"
 
 int status = 0;
+extern float  target_speed_1;
 
 int main(void)
 {
@@ -55,7 +56,7 @@ int main(void)
     DL_Timer_setCaptureCompareValue(SERVO_INST, 50, GPIO_SERVO_C1_IDX);
     motor_init(1);
     motor_set_duty(1, 2000);
-
+    target_speed_1 = 200; // 设置目标速度为200 mm/s
     
 
     while (1) {

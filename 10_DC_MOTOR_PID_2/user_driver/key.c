@@ -8,6 +8,7 @@ uint8_t get_key_state(uint32_t key) {
 }
 
 uint32_t counter_1_A = 0;
+uint32_t counter_2_A = 0;
 
 void GROUP1_IRQHandler()
 {
@@ -21,7 +22,11 @@ void GROUP1_IRQHandler()
         status = (status + 3 -1) % 3;
         /* code */
         break;
-    
+    case DC_MOTOR_BA_IIDX:
+        /* code */
+        counter_2_A ++;
+        break;
+
     default:
         break;
     }

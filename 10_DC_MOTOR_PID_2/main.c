@@ -50,8 +50,9 @@ int main(void)
     OLED_DisplayTurn(0);//0正常显示 1 屏幕翻转显示
     OLED_Clear();
     // NVIC_EnableIRQ(PRINT_INST_INT_IRQN);
-    NVIC_EnableIRQ(KEY_INT_IRQN);
-    NVIC_EnableIRQ(DC_MOTOR_INT_IRQN);
+    //NVIC_EnableIRQ(KEY_INT_IRQN);
+    NVIC_EnableIRQ(GPIO_MULTIPLE_GPIOB_INT_IRQN);
+    NVIC_EnableIRQ( DC_MOTOR_GPIOA_INT_IRQN);
     DL_ADC12_enableConversions(xuanniu_INST);
     DL_Timer_startCounter(SERVO_INST);
     DL_Timer_setCaptureCompareValue(SERVO_INST, 50, GPIO_SERVO_C1_IDX);

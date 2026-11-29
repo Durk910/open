@@ -4,10 +4,10 @@ void motor_init(uint8_t motor_id)//电机初始化函数
 {
     DL_GPIO_setPins(DC_MOTOR_STBY_PORT, DC_MOTOR_STBY_PIN);
     if(motor_id == 1){
-        DL_Timer_startCounter(PWMA_INST);
+        DL_Timer_startCounter(PWMAB_INST);
         DL_GPIO_clearPins(DC_MOTOR_AIN1_PORT, DC_MOTOR_AIN1_PIN);
         DL_GPIO_clearPins(DC_MOTOR_AIN2_PORT, DC_MOTOR_AIN2_PIN);
-        DL_Timer_setCaptureCompareValue(PWMA_INST, 0, GPIO_PWMA_C0_IDX);
+        DL_Timer_setCaptureCompareValue(PWMAB_INST, 0, GPIO_PWMAB_C0_IDX);
     }
     else if(motor_id == 2){
         // DL_GPIO_setPins(DC_MOTOR_BIN1_PORT, DC_MOTOR_BIN1_PIN);
@@ -23,7 +23,7 @@ void motor_set_duty(uint8_t motor_id, uint32_t duty)//设置电机占空比函�
         duty = 4000;
     }
     if(motor_id == 1){
-        DL_Timer_setCaptureCompareValue(PWMA_INST, duty, GPIO_PWMA_C0_IDX);
+        DL_Timer_setCaptureCompareValue(PWMAB_INST, duty, GPIO_PWMAB_C0_IDX);
     }
     else if(motor_id == 2){
         // DL_Timer_setCaptureCompareValue(PWMB_INST, speed, GPIO_PWMB_C0_IDX);

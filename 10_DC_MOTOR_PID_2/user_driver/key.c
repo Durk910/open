@@ -26,7 +26,7 @@ void GROUP1_IRQHandler()
         break;
     }
 
-    switch (DL_GPIO_getPendingInterrupt(GPIOA))
+    switch (DL_GPIO_getPendingInterrupt(GPIOA))//上升沿中断，中断一次a++，在另一个定时器记录规定时间内a的次数，计算速度，两个定时器
     {
     case DC_MOTOR_AA_IIDX:
         /* code */

@@ -13,7 +13,7 @@ void UART_send_string(UART_Regs *uart, const char *str)
     }
 }
 
-void PRINT_INST_IRQHandler()
+/*void PRINT_INST_IRQHandler()
 {
     switch (DL_UART_getPendingInterrupt(PRINT_INST))
     {
@@ -28,4 +28,4 @@ void PRINT_INST_IRQHandler()
         break;
     }
 }
-
+*/

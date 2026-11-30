@@ -40,8 +40,12 @@
 #include "huidu.h"
 
 int status = 0;
-extern float  target_speed_1;
+extern float  target_speed_1=200;
+extern float  target_speed_2=200;
 extern uint16_t huidu_value[];
+
+
+
 int main(void)
 {
     SYSCFG_DL_init();

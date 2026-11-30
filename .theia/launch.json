@@ -1,4 +1,14 @@
 {
     "version": "0.2.0",
-    "configurations": []
+    "configurations": [
+        {
+            "name": "10_DC_MOTOR_PID_2",
+            "type": "ccs-debug",
+            "request": "launch",
+            "projectInfo": {
+                "name": "10_DC_MOTOR_PID_2",
+                "resourceId": "/10_DC_MOTOR_PID_2"
+            }
+        }
+    ]
 }

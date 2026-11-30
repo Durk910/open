@@ -20,3 +20,17 @@ void huidu_get_value()
     huidu_value[6] = get_gpio_state(huidu_R3_PORT, huidu_R3_PIN);
     huidu_value[7] = get_gpio_state(huidu_R4_PORT, huidu_R4_PIN);
 }
+
+float target_speed_5[5]  = { 20 , 50 , 70 , 200 , 300};
+
+void adjust_motor()
+{
+    huidu_get_value();
+    if (huidu_value[])
+    {
+        /* code */
+    }
+    
+
+
+}

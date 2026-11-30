@@ -23,11 +23,24 @@ void motor_init(uint8_t motor_id)//电机初始化函数
     NVIC_EnableIRQ(MOTOR_PID_INST_INT_IRQN);
 }
 
-void motor_set_duty(uint8_t motor_id, uint32_t duty)//设置电机占空比函数
+uint32_t limit_duty(uint32_t duty)//限制电机占空比函数
 {
-    if(duty > 4000){
+    if(duty > 4000)
+    {
         duty = 4000;
     }
+    return duty;
+   /* if(motor_id == 1){
+        DL_Timer_setCaptureCompareValue(PWMAB_INST, duty, GPIO_PWMAB_C0_IDX);
+    }
+    else if(motor_id == 2){
+         DL_Timer_setCaptureCompareValue(PWMAB_INST, duty, GPIO_PWMAB_C1_IDX);
+    }*/
+}
+
+void motor_set_duty(uint8_t motor_id, uint32_t duty)//设置电机占空比函数
+{
+    duty = limit_duty(duty);
     if(motor_id == 1){
         DL_Timer_setCaptureCompareValue(PWMAB_INST, duty, GPIO_PWMAB_C0_IDX);
     }
@@ -99,13 +112,13 @@ void calculate_speed(uint8_t motor_id)//计算速度函数
 float Kp = 0.5;
 float Ki = 0.4;
 
-uint16_t PWN_1_duty = 0;  //电机1的PWM占空比
+uint16_t PWM_1_duty = 0;  //电机1的PWM占空比
 float target_speed_1 = 0;
 float last_error_1 = 0;   //上次误差
 float current_error_1 = 0;//当前误差
 
 
-uint16_t PWN_2_duty = 0;  //电机2的PWM占空比
+uint16_t PWM_2_duty = 0;  //电机2的PWM占空比
 float target_speed_2 = 0;
 float last_error_2 = 0;   //上次误差
 float current_error_2 = 0;//当前误差
@@ -119,32 +132,35 @@ void motor_PID_control(uint8_t motor_id)
      {  
         error = target_speed_1 - speed_1;
         current_error_1 = error;
-        PWN_1_duty += (uint16_t)(Kp * (current_error_1-last_error_1) + Ki * (current_error_1));
+        PWM_1_duty += (uint16_t)(Kp * (current_error_1-last_error_1) + Ki * (current_error_1));
         last_error_1 = current_error_1;
-        motor_set_duty(motor_id, PWN_1_duty);
+        PWM_1_duty = limit_duty(PWM_1_duty);
+        motor_set_duty(motor_id, PWM_1_duty);
       
-    }
+    }                        
     else if (motor_id == 2)
     {
         error = target_speed_2 - speed_2;
         current_error_2 = error;
-        PWN_2_duty += (uint16_t)(Kp * (current_error_2-last_error_2) + Ki * (current_error_2));
+        PWM_2_duty += (uint16_t)(Kp * (current_error_2-last_error_2) + Ki * (current_error_2));
         last_error_2 = current_error_2;
-        motor_set_duty(motor_id, PWN_2_duty);
+        PWM_2_duty = limit_duty(PWM_2_duty);
+        motor_set_duty(motor_id, PWM_2_duty);
     }
 }
 
 
 
-void MOTOR_PID_INST_IRQHandler()
+void MOTOR_PID_INST_IRQHandler()//PID定时器中断服务函数
 {
     switch (DL_Timer_getPendingInterrupt(MOTOR_PID_INST))
     {
     case DL_TIMER_IIDX_LOAD:
-        calculate_speed(1);
-        DC_MOTOR_PID(1);
+        adjust_motor();      //读灰度、算出黑线偏移误差 →修改左右两个电机的 target_speed_1 + target_speed_2
+        calculate_speed(1);  //计算电机1的实际速度
+        motor_PID_control(1);//用上面两个代入pid公式
         calculate_speed(2);
-        DC_MOTOR_PID(2);
+        motor_PID_control(2);
         break;
     // case DL_TIMER_IIDX_COMPARE_0:
     //     status = (status + 3 -1) % 3;

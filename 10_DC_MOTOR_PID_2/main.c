@@ -40,8 +40,8 @@
 #include "huidu.h"
 
 int status = 0;
-extern float  target_speed_1=200;
-extern float  target_speed_2=200;
+extern float target_speed_1;
+extern float  target_speed_2;//声明不可定义数据，只可以在下面定义，extern是声明的意思，声明在别的文件中定义过了
 extern uint16_t huidu_value[];
 
 
@@ -70,7 +70,8 @@ int main(void)
         sprintf(huidu_buf, "%d%d%d%d%d%d%d%d\n", huidu_value[0], huidu_value[1], huidu_value[2], huidu_value[3], huidu_value[4], huidu_value[5], huidu_value[6], huidu_value[7]);
         UART_send_string(debug_INST, huidu_buf);//测试
         delay_ms(500);
-
+        motor_set_direction(1, 1);
+        motor_set_direction(2, 1);
       //  motor_set_direction(1, 1);
       //delay_ms(1000);
       //  motor_set_direction(1, 1);

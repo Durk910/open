@@ -62,7 +62,9 @@ int main(void)
     DL_Timer_setCaptureCompareValue(SERVO_INST, 50, GPIO_SERVO_C1_IDX);
     motor_init(1);
     //motor_set_duty(1, 2000);
-    target_speed_1 = 200; // 设置目标速度为200 mm/s
+
+    target_speed_1 = 0; // 设置目标速度为0mm/s
+    target_speed_2 = 0; // 设置目标速度为0 mm/s
     char huidu_buf[]="00000000\n";
 
     while (1) {
@@ -70,8 +72,8 @@ int main(void)
         sprintf(huidu_buf, "%d%d%d%d%d%d%d%d\n", huidu_value[0], huidu_value[1], huidu_value[2], huidu_value[3], huidu_value[4], huidu_value[5], huidu_value[6], huidu_value[7]);
         UART_send_string(debug_INST, huidu_buf);//测试
         delay_ms(500);
-        motor_set_direction(1, 1);
-        motor_set_direction(2, 1);
+       // motor_set_direction(1, 1);
+       // motor_set_direction(2, 1);
       //  motor_set_direction(1, 1);
       //delay_ms(1000);
       //  motor_set_direction(1, 1);

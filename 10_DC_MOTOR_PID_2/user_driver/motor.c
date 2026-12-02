@@ -112,13 +112,13 @@ void calculate_speed(uint8_t motor_id)//计算速度函数
 float Kp = 0.5;
 float Ki = 0.4;
 
-uint16_t PWM_1_duty = 0;  //电机1的PWM占空比
+uint16_t PWM_1_duty = 0;  //电机1的PWM占空比左边
 float target_speed_1 = 0;
 float last_error_1 = 0;   //上次误差
 float current_error_1 = 0;//当前误差
 
 
-uint16_t PWM_2_duty = 0;  //电机2的PWM占空比
+uint16_t PWM_2_duty = 0;  //电机2的PWM占空比右边
 float target_speed_2 = 0;
 float last_error_2 = 0;   //上次误差
 float current_error_2 = 0;//当前误差
@@ -173,4 +173,8 @@ void MOTOR_PID_INST_IRQHandler()//PID定时器中断服务函数
 }
 
 
-
+/*灰度传感器 → huidu_get_value() 读8路 → adjust_motor() 判断压线在这里给理想速度赋值
+        → 给 target_speed_1/2 赋档位值（如250）
+        → motor_PID_control() 拿 target 和实际 speed 比误差
+        → 调 PWM → 电机转
+*/

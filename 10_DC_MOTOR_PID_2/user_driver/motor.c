@@ -1,4 +1,5 @@
 #include "motor.h"
+#include "huidu.h"
 
 void motor_init(uint8_t motor_id)//电机初始化函数
 {
@@ -23,24 +24,22 @@ void motor_init(uint8_t motor_id)//电机初始化函数
     NVIC_EnableIRQ(MOTOR_PID_INST_INT_IRQN);
 }
 
-uint32_t limit_duty(uint32_t duty)//限制电机占空比函数
+float limit_duty(float duty)//限制电机占空比函数（双向）
 {
-    if(duty > 4000)
+    if(duty > 4000.0f)
     {
-        duty = 4000;
+        duty = 4000.0f;
+    }
+    else if(duty < 0.0f)
+    {
+        duty = 0.0f;
     }
     return duty;
-   /* if(motor_id == 1){
-        DL_Timer_setCaptureCompareValue(PWMAB_INST, duty, GPIO_PWMAB_C0_IDX);
-    }
-    else if(motor_id == 2){
-         DL_Timer_setCaptureCompareValue(PWMAB_INST, duty, GPIO_PWMAB_C1_IDX);
-    }*/
 }
 
 void motor_set_duty(uint8_t motor_id, uint32_t duty)//设置电机占空比函数
 {
-    duty = limit_duty(duty);
+    duty = (uint32_t)limit_duty((float)duty);
     if(motor_id == 1){
         DL_Timer_setCaptureCompareValue(PWMAB_INST, duty, GPIO_PWMAB_C0_IDX);
     }
@@ -112,13 +111,13 @@ void calculate_speed(uint8_t motor_id)//计算速度函数
 float Kp = 0.5;
 float Ki = 0.4;
 
-uint16_t PWM_1_duty = 0;  //电机1的PWM占空比左边
+float PWM_1_duty = 0.0f;  //电机1的PWM累加器（带符号，0~4000）
 float target_speed_1 = 0;
 float last_error_1 = 0;   //上次误差
 float current_error_1 = 0;//当前误差
 
 
-uint16_t PWM_2_duty = 0;  //电机2的PWM占空比右边
+float PWM_2_duty = 0.0f;  //电机2的PWM累加器（带符号，0~4000）
 float target_speed_2 = 0;
 float last_error_2 = 0;   //上次误差
 float current_error_2 = 0;//当前误差
@@ -128,24 +127,33 @@ float current_error_2 = 0;//当前误差
 void motor_PID_control(uint8_t motor_id)
 {
     float error;
+
     if (motor_id == 1)
-     {  
+    {
         error = target_speed_1 - speed_1;
         current_error_1 = error;
-        PWM_1_duty += (uint16_t)(Kp * (current_error_1-last_error_1) + Ki * (current_error_1));
+
+        /* 先在 float 里累加，允许负增量 */
+        PWM_1_duty += Kp * (current_error_1 - last_error_1) + Ki * current_error_1;
         last_error_1 = current_error_1;
+
+        /* 统一在 limit_duty 里做双向限幅 */
         PWM_1_duty = limit_duty(PWM_1_duty);
-        motor_set_duty(motor_id, PWM_1_duty);
-      
-    }                        
+
+        motor_set_duty(motor_id, (uint32_t)PWM_1_duty);
+    }
     else if (motor_id == 2)
     {
         error = target_speed_2 - speed_2;
         current_error_2 = error;
-        PWM_2_duty += (uint16_t)(Kp * (current_error_2-last_error_2) + Ki * (current_error_2));
+
+        PWM_2_duty += Kp * (current_error_2 - last_error_2) + Ki * current_error_2;
         last_error_2 = current_error_2;
+
+        /* 统一在 limit_duty 里做双向限幅 */
         PWM_2_duty = limit_duty(PWM_2_duty);
-        motor_set_duty(motor_id, PWM_2_duty);
+
+        motor_set_duty(motor_id, (uint32_t)PWM_2_duty);
     }
 }
 

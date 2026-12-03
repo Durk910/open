@@ -156,6 +156,7 @@ GPIO4.associatedPins[6].assignedPort = "PORTA";
 GPIO4.associatedPins[6].pin.$assign  = "PA17";
 GPIO4.associatedPins[7].$name        = "R4";
 GPIO4.associatedPins[7].assignedPort = "PORTB";
+GPIO4.associatedPins[7].direction    = "INPUT";
 GPIO4.associatedPins[7].pin.$assign  = "PB17";
 
 I2C1.$name                             = "OLED";

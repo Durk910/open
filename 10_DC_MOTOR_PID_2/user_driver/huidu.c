@@ -1,5 +1,5 @@
 #include "huidu.h"
-
+#include "motor.h"
 uint16_t huidu_value[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 
 uint8_t get_gpio_state( GPIO_Regs *gpio_port, uint32_t gpio) {

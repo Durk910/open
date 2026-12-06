@@ -49,10 +49,18 @@ extern uint16_t huidu_value[];
 int main(void)
 {
     SYSCFG_DL_init();
-    OLED_Init();
-    OLED_ColorTurn(0);//0正常显示，1 反色显示
-    OLED_DisplayTurn(0);//0正常显示 1 屏幕翻转显示
-    OLED_Clear();
+
+    /* ===== 隔离测试开始：OLED 初始化暂时关闭 =====
+     * 目的：排除 OLED 的 I2C 等待卡死，导致主循环进不去、串口无输出。
+     * 恢复：调试完成后，把下面四行的注释取消即可。
+     */
+    // OLED_Init();
+    // OLED_ColorTurn(0);//0正常显示，1 反色显示
+    // OLED_DisplayTurn(0);//0正常显示 1 屏幕翻转显示
+    // OLED_Clear();
+    /* ===== 隔离测试结束 ===== */
+
+
     // NVIC_EnableIRQ(PRINT_INST_INT_IRQN);
     //NVIC_EnableIRQ(KEY_INT_IRQN);
     NVIC_EnableIRQ(GPIO_MULTIPLE_GPIOB_INT_IRQN);
@@ -71,7 +79,7 @@ int main(void)
         huidu_get_value();
         sprintf(huidu_buf, "%d%d%d%d%d%d%d%d\n", huidu_value[0], huidu_value[1], huidu_value[2], huidu_value[3], huidu_value[4], huidu_value[5], huidu_value[6], huidu_value[7]);
         UART_send_string(debug_INST, huidu_buf);//测试
-        delay_ms(500);
+        delay_ms(1000);
        // motor_set_direction(1, 1);
        // motor_set_direction(2, 1);
       //  motor_set_direction(1, 1);

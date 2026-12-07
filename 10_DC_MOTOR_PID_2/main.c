@@ -42,7 +42,7 @@
 int status = 0;
 extern float target_speed_1;
 extern float  target_speed_2;//声明不可定义数据，只可以在下面定义，extern是声明的意思，声明在别的文件中定义过了
-extern uint16_t huidu_value[];
+extern volatile uint16_t huidu_value[];
 
 
 
@@ -76,7 +76,7 @@ int main(void)
     char huidu_buf[]="00000000\n";
 
     while (1) {
-        huidu_get_value();
+        /* 灰度由 PID 中断里的 adjust_motor() 每 10ms 扫描，这里只打印快照 */
         sprintf(huidu_buf, "%d%d%d%d%d%d%d%d\n", huidu_value[0], huidu_value[1], huidu_value[2], huidu_value[3], huidu_value[4], huidu_value[5], huidu_value[6], huidu_value[7]);
         UART_send_string(debug_INST, huidu_buf);//测试
         delay_ms(1000);

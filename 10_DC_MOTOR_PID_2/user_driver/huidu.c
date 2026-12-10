@@ -37,8 +37,9 @@ void huidu_get_value(void)
     {
         gray_select(ch);//得到每一位的值，是101还是什么的
 
+        /* 实测：黑线/无反射时 OUT 为高电平，白底为低电平 */
         if (DL_GPIO_readPins(huidu_GRAY_OUT_PORT, huidu_GRAY_OUT_PIN) & huidu_GRAY_OUT_PIN)
-            huidu_value[ch] = 1;   /* 黑色 */
+            huidu_value[ch] = 1;   /* 黑色（黑线） */
         else
             huidu_value[ch] = 0;   /* 白色 */
     }
@@ -47,74 +48,56 @@ void huidu_get_value(void)
 float target_speed_5[5]  = { 125 , 175 , 200 , 400 , 500};
 
 
-//豆包
+
+
+//al改写
 extern float target_speed_1;
 extern float target_speed_2;
    /* 8 路权重：L4 L3 L2 L1 R1 R2 R3 R4 */
 //static const int8_t huidu_weight[8] = {-4, -3, -2, -1, 1, 2, 3, 4};
 
-/* ================= 新的循迹控制：加权误差 + PD ================= */
+/* ================= 循迹状态机 + PD ================= */
+typedef enum
+{
+    ST_LINE = 0,    /* 正常循迹 */
+    ST_LOST,        /* 丢线 */
+    ST_TURN_L,      /* 左直角转弯 */
+    ST_TURN_R,      /* 右直角转弯 */
+    ST_CROSS        /* 十字/起跑线 */
+} track_state_t;
+
 static const int8_t huidu_weight[8] = {-4, -3, -2, -1, 1, 2, 3, 4};
 
-static int8_t last_side = 0;    /* -1: 线最后在左, +1: 线最后在右 */
-static float  last_err  = 0.0f;
+static track_state_t track_state = ST_LINE;
+static uint16_t state_cnt = 0;
 
+static int8_t  last_side = 0;    /* -1: 线最后在左, +1: 线最后在右 */
+static float   last_err  = 0.0f;
+
+static uint16_t cross_count  = 0;  /* 十字/起跑线计数 */
+static uint8_t  cross_locked = 0;  /* 防止一次全黑重复计数 */
+
+/* 循迹 PD 参数 */
 #define LINE_BASE_SPEED  360.0f
 #define LINE_MIN_SPEED   140.0f
 #define LINE_KP          45.0f
 #define LINE_KD          15.0f
 
-void adjust_motor(void)
+/* 状态机参数（一个周期 = 10ms） */
+#define TURN_CONFIRM     3       /* 连续 3 个周期确认直角 = 30ms,边跑边确认，明显冲出去改为2或者降低直线速度 */
+#define TURN_SPEED       300.0f  /* 转弯时外侧轮目标速度 */
+#define TURN_TIMEOUT     150     /* 1.5s 还没回线 -> LOST */
+#define LOST_TIMEOUT     50      /* 0.5s 还找不到线 -> 停车 */
+#define CROSS_CONFIRM    3       /* 连续 3 个周期全黑确认 */
+#define CROSS_TIME       30      /* 300ms 直行通过十字 */
+#define CROSS_SPEED      (LINE_BASE_SPEED * 0.6f)
+
+/* 加权误差 + PD：输出左右轮目标速度 */
+static void line_follow_pd(uint8_t n, int16_t wsum)
 {
-    uint8_t i;
-    uint8_t n = 0;          /* 压线的探头数量 */
-    int16_t wsum = 0;       /* 权重和 */
     float err, d, corr, base, ae, l, r;
 
-    huidu_get_value();
-
-    for (i = 0; i < 8; i++)
-    {
-        if (huidu_value[i])
-        {
-            wsum += huidu_weight[i];
-            n++;
-        }
-    }
-
-    motor_set_direction(1, 1);
-    motor_set_direction(2, 1);
-
-    /* 全白：丢线，按最后看到线的方向转向找线 */
-    if (n == 0)
-    {
-        if (last_side < 0)          /* 线最后在左 -> 左转 */
-        {
-            target_speed_1 = LINE_MIN_SPEED;
-            target_speed_2 = LINE_BASE_SPEED;
-        }
-        else if (last_side > 0)     /* 线最后在右 -> 右转 */
-        {
-            target_speed_1 = LINE_BASE_SPEED;
-            target_speed_2 = LINE_MIN_SPEED;
-        }
-        else                        /* 没记忆 -> 慢速直行找线 */
-        {
-            target_speed_1 = LINE_MIN_SPEED;
-            target_speed_2 = LINE_MIN_SPEED;
-        }
-        last_err = 0.0f;
-        return;
-    }
-
-    /* 全黑：先当十字/起跑线，直行通过；终点停车需要任务层另外判断 */
-    if (n == 8)
-    {
-        target_speed_1 = LINE_BASE_SPEED * 0.6f;
-        target_speed_2 = LINE_BASE_SPEED * 0.6f;
-        last_err = 0.0f;
-        return;
-    }
+    if (n == 0) return;
 
     err = (float)wsum / (float)n;   /* -4 .. +4，负=线在左，正=线在右 */
     if (err < 0.0f)      last_side = -1;
@@ -130,7 +113,7 @@ void adjust_motor(void)
     base = LINE_BASE_SPEED - 40.0f * ae;
     if (base < LINE_MIN_SPEED) base = LINE_MIN_SPEED;
 
-    /* err 为负（线在左）时 corr 为负：左轮 base+corr 变慢、右轮变快 -> 向左转 */
+    /* err 为负（线在左）时 corr 为负：左轮变慢、右轮变快 -> 向左转 */
     l = base + corr;
     r = base - corr;
     if (l < 0.0f) l = 0.0f;
@@ -138,6 +121,210 @@ void adjust_motor(void)
 
     target_speed_1 = l;
     target_speed_2 = r;
+}
+
+/* 丢线时按最后方向找线 */
+static void lost_search(void)
+{
+    if (last_side < 0)
+    {
+        target_speed_1 = LINE_MIN_SPEED;
+        target_speed_2 = LINE_BASE_SPEED;
+    }
+    else if (last_side > 0)
+    {
+        target_speed_1 = LINE_BASE_SPEED;
+        target_speed_2 = LINE_MIN_SPEED;
+    }
+    else
+    {
+        target_speed_1 = LINE_MIN_SPEED;
+        target_speed_2 = LINE_MIN_SPEED;
+    }
+}
+
+void adjust_motor(void)
+{
+    uint8_t i;
+    uint8_t n = 0;          /* 压线的探头数量 */
+    int16_t wsum = 0;       /* 权重和 */
+    uint8_t left_edge, right_edge, center;
+
+    huidu_get_value();
+
+    for (i = 0; i < 8; i++)
+    {
+        if (huidu_value[i])
+        {
+            wsum += huidu_weight[i];
+            n++;
+        }
+    }
+
+    left_edge  = (huidu_value[0] | huidu_value[1]) ? 1 : 0;  /* L4/L3 */
+    right_edge = (huidu_value[6] | huidu_value[7]) ? 1 : 0;  /* R3/R4 */
+    center     = (huidu_value[3] | huidu_value[4]) ? 1 : 0;  /* L1/R1 */
+
+    motor_set_direction(1, 1);
+    motor_set_direction(2, 1);
+
+    switch (track_state)
+    {
+    case ST_LINE:
+        if (n == 8)
+        {
+            if (!cross_locked)
+            {
+                cross_locked = 1;
+                cross_count++;
+            }
+            if (++state_cnt >= CROSS_CONFIRM)
+            {
+                track_state = ST_CROSS;
+                state_cnt = 0;
+                last_err = 0.0f;
+                target_speed_1 = CROSS_SPEED;
+                target_speed_2 = CROSS_SPEED;
+            }
+            else
+            {
+                line_follow_pd(n, wsum);
+            }
+        }
+        else if (n == 0)
+        {
+            track_state = ST_LOST;
+            state_cnt = 0;
+            last_err = 0.0f;
+            lost_search();
+        }
+        else if (left_edge && !center && !right_edge)
+        {
+            if (++state_cnt >= TURN_CONFIRM)
+            {
+                track_state = ST_TURN_L;
+                state_cnt = 0;
+                last_err = 0.0f;
+                target_speed_1 = 0.0f;
+                target_speed_2 = TURN_SPEED;
+            }
+            else
+            {
+                line_follow_pd(n, wsum);
+            }
+        }
+        else if (right_edge && !center && !left_edge)
+        {
+            if (++state_cnt >= TURN_CONFIRM)
+            {
+                track_state = ST_TURN_R;
+                state_cnt = 0;
+                last_err = 0.0f;
+                target_speed_1 = TURN_SPEED;
+                target_speed_2 = 0.0f;
+            }
+            else
+            {
+                line_follow_pd(n, wsum);
+            }
+        }
+        else
+        {
+            state_cnt = 0;
+            cross_locked = 0;
+            line_follow_pd(n, wsum);
+        }
+        break;
+
+    case ST_LOST:
+        if (n > 0)
+        {
+            track_state = ST_LINE;
+            state_cnt = 0;
+            last_err = 0.0f;
+            line_follow_pd(n, wsum);
+        }
+        else if (++state_cnt > LOST_TIMEOUT)
+        {
+            target_speed_1 = 0.0f;
+            target_speed_2 = 0.0f;
+            motor_set_direction(1, 0);
+            motor_set_direction(2, 0);
+        }
+        else
+        {
+            lost_search();
+        }
+        break;
+
+    case ST_TURN_L:
+        if (center && n > 0)
+        {
+            track_state = ST_LINE;
+            state_cnt = 0;
+            last_err = 0.0f;
+            line_follow_pd(n, wsum);
+        }
+        else if (++state_cnt > TURN_TIMEOUT)
+        {
+            track_state = ST_LOST;
+            state_cnt = 0;
+            last_err = 0.0f;
+            lost_search();
+        }
+        else
+        {
+            target_speed_1 = 0.0f;
+            target_speed_2 = TURN_SPEED;
+        }
+        break;
+
+    case ST_TURN_R:
+        if (center && n > 0)
+        {
+            track_state = ST_LINE;
+            state_cnt = 0;
+            last_err = 0.0f;
+            line_follow_pd(n, wsum);
+        }
+        else if (++state_cnt > TURN_TIMEOUT)
+        {
+            track_state = ST_LOST;
+            state_cnt = 0;
+            last_err = 0.0f;
+            lost_search();
+        }
+        else
+        {
+            target_speed_1 = TURN_SPEED;
+            target_speed_2 = 0.0f;
+        }
+        break;
+
+    case ST_CROSS:
+        target_speed_1 = CROSS_SPEED;
+        target_speed_2 = CROSS_SPEED;
+        if (n < 8)
+        {
+            track_state = ST_LINE;
+            state_cnt = 0;
+            cross_locked = 0;
+            last_err = 0.0f;
+            line_follow_pd(n, wsum);
+        }
+        else if (++state_cnt >= CROSS_TIME)
+        {
+            track_state = ST_LINE;
+            state_cnt = 0;
+            /* 如果还全黑，cross_locked 保持 1，避免重复计数 */
+        }
+        break;
+
+    default:
+        track_state = ST_LINE;
+        state_cnt = 0;
+        break;
+    }
 }
 
     

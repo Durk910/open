@@ -43,6 +43,10 @@ int status = 0;
 extern float target_speed_1;
 extern float  target_speed_2;//声明不可定义数据，只可以在下面定义，extern是声明的意思，声明在别的文件中定义过了
 extern volatile uint16_t huidu_value[];
+extern float speed_1, speed_2;
+extern float PWM_1_duty, PWM_2_duty;
+extern volatile uint8_t  g_track_state;
+extern volatile uint16_t g_cross_count;
 
 
 
@@ -73,13 +77,27 @@ int main(void)
 
     target_speed_1 = 0; // 设置目标速度为0mm/s
     target_speed_2 = 0; // 设置目标速度为0 mm/s
-    char huidu_buf[]="00000000\n";
+    char telem_buf[96];
+    uint16_t telem_cnt = 0;
+
+    UART_send_string(debug_INST, "BOOT V3\n");
 
     while (1) {
-        /* 灰度由 PID 中断里的 adjust_motor() 每 10ms 扫描，这里只打印快照 */
-        sprintf(huidu_buf, "%d%d%d%d%d%d%d%d\n", huidu_value[0], huidu_value[1], huidu_value[2], huidu_value[3], huidu_value[4], huidu_value[5], huidu_value[6], huidu_value[7]);
-        UART_send_string(debug_INST, huidu_buf);//测试
-        delay_ms(1000);
+        /* 每 200ms 输出一行遥测：灰度 / 目标 / 实际 / PWM / 状态 / 十字计数 */
+        if (++telem_cnt >= 2)
+        {
+            telem_cnt = 0;
+            sprintf(telem_buf,
+                    "G:%d%d%d%d%d%d%d%d T:%d,%d S:%d,%d P:%d,%d ST:%d C:%d\n",
+                    huidu_value[0], huidu_value[1], huidu_value[2], huidu_value[3],
+                    huidu_value[4], huidu_value[5], huidu_value[6], huidu_value[7],
+                    (int)target_speed_1, (int)target_speed_2,
+                    (int)speed_1, (int)speed_2,
+                    (int)PWM_1_duty, (int)PWM_2_duty,
+                    (int)g_track_state, (int)g_cross_count);
+            UART_send_string(debug_INST, telem_buf);
+        }
+        delay_ms(100);
        // motor_set_direction(1, 1);
        // motor_set_direction(2, 1);
       //  motor_set_direction(1, 1);

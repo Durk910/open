@@ -77,6 +77,10 @@ static float   last_err  = 0.0f;
 static uint16_t cross_count  = 0;  /* 十字/起跑线计数 */
 static uint8_t  cross_locked = 0;  /* 防止一次全黑重复计数 */
 
+/* 调试遥测用：main.c 通过这两个变量看状态机和圈数 */
+volatile uint8_t  g_track_state = 0;
+volatile uint16_t g_cross_count = 0;
+
 /* 循迹 PD 参数 */
 #define LINE_BASE_SPEED  360.0f
 #define LINE_MIN_SPEED   140.0f
@@ -325,6 +329,10 @@ void adjust_motor(void)
         state_cnt = 0;
         break;
     }
+
+    /* 给遥测用 */
+    g_track_state = (uint8_t)track_state;
+    g_cross_count = cross_count;
 }
 
     

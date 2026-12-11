@@ -90,21 +90,34 @@ void motor_set_direction(uint8_t motor_id, uint8_t direction)
 }
 
 
-extern uint32_t counter_1_A;
+extern volatile int32_t counter_1_A;
 float speed_1 = 0;
 
-extern uint32_t counter_2_A;
+extern volatile int32_t counter_2_A;
 float speed_2 = 0;
 
 void calculate_speed(uint8_t motor_id)//计算速度函数
 {
+    int32_t cnt;
+    uint32_t primask;
+
     if (motor_id == 1) {
-        speed_1 = (float)counter_1_A / MOTOR_BIANMAQI * PI * MOTOR_WHEEL_D * 100; // 轮速 mm/s
-        counter_1_A = 0;             // 计算完速度后清零计数器
+        primask = __get_PRIMASK();
+        __disable_irq();
+        cnt = counter_1_A;
+        counter_1_A = 0;
+        if (!primask) __enable_irq();
+
+        speed_1 = (float)cnt / MOTOR_BIANMAQI * PI * MOTOR_WHEEL_D * 100; // 轮速 mm/s（有符号）
     }
     if (motor_id == 2) {
-         speed_2 = (float)counter_2_A / MOTOR_BIANMAQI * PI * MOTOR_WHEEL_D * 100; // 轮速 mm/s
-         counter_2_A = 0;            // 计算完速度后清零计数器
+        primask = __get_PRIMASK();
+        __disable_irq();
+        cnt = counter_2_A;
+        counter_2_A = 0;
+        if (!primask) __enable_irq();
+
+        speed_2 = (float)cnt / MOTOR_BIANMAQI * PI * MOTOR_WHEEL_D * 100; // 轮速 mm/s（有符号）
     }
 }
  

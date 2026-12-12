@@ -65,6 +65,16 @@ int main(void)
     /* ===== 隔离测试结束 ===== */
 
 
+    /* ---- 中断优先级：数值越小越高（Cortex-M0+ 只有 0~3 四级）----
+     * PID 定时器 = 0：10ms 控制周期是测速公式的分母，不能被拖长
+     * 编码器 GPIO = 1：边沿间隔约 300us 以上，等几十 us 不会丢计数
+     * 2/3 留给以后的视觉串口、杂项任务
+     */
+    NVIC_SetPriority(MOTOR_PID_INST_INT_IRQN, 0);
+    NVIC_SetPriority(DC_MOTOR_GPIOA_INT_IRQN, 1);
+    NVIC_SetPriority(GPIO_MULTIPLE_GPIOB_INT_IRQN, 1);
+
+    
     // NVIC_EnableIRQ(PRINT_INST_INT_IRQN);
     //NVIC_EnableIRQ(KEY_INT_IRQN);
     NVIC_EnableIRQ(GPIO_MULTIPLE_GPIOB_INT_IRQN);

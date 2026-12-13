@@ -121,8 +121,13 @@ void calculate_speed(uint8_t motor_id)//计算速度函数
     }
 }
  
-float Kp = 0.5;
-float Ki = 0.4;
+/* 速度环增益：误差单位 mm/s，输出单位 PWM 计数(0~4000)
+ * 原 0.5/0.4 是开环时凑的，闭环两三拍就打满 4000，必然过冲。
+ * 现 0.15/0.02：误差 400 时每 10ms 只加 60+8，约 200ms 爬到目标。
+ * 调参顺序：先把 Ki 设 0，调 Kp 到"能跟上但不来回摆"，再把 Ki 从 0.01 加。
+ */
+float Kp = 0.15f;
+float Ki = 0.02f;
 
 float PWM_1_duty = 0.0f;  //电机1的PWM累加器（带符号，0~4000）
 float target_speed_1 = 0;

@@ -39,6 +39,9 @@
 #include "motor.h"
 #include "huidu.h"
 
+/* 1 = 串口最小测试，0 = 正常整车程序 */
+#define UART_MIN_TEST  0
+
 int status = 0;
 extern float target_speed_1;
 extern float  target_speed_2;//声明不可定义数据，只可以在下面定义，extern是声明的意思，声明在别的文件中定义过了
@@ -53,6 +56,18 @@ extern volatile uint16_t g_cross_count;
 int main(void)
 {
     SYSCFG_DL_init();
+
+    /* ===== 串口最小测试（隔离排查）=====
+     * 1 = 只发 HELLO，判断是代码问题还是硬件问题
+     * 0 = 正常运行整车程序
+     */
+#if UART_MIN_TEST
+    while (1)
+    {
+        UART_send_string(debug_INST, "HELLO\n");
+        delay_ms(500);
+    }
+#endif
 
     /* ===== 隔离测试开始：OLED 初始化暂时关闭 =====
      * 目的：排除 OLED 的 I2C 等待卡死，导致主循环进不去、串口无输出。
@@ -87,26 +102,25 @@ int main(void)
 
     target_speed_1 = 0; // 设置目标速度为0mm/s
     target_speed_2 = 0; // 设置目标速度为0 mm/s
-    char telem_buf[96];
-    uint16_t telem_cnt = 0;
+    static char telem_buf[96];   /* static: 放到静态区，省 96 字节栈 */
 
     UART_send_string(debug_INST, "BOOT V3\n");
 
     while (1) {
-        /* 每 200ms 输出一行遥测：灰度 / 目标 / 实际 / PWM / 状态 / 十字计数 */
-        if (++telem_cnt >= 2)
-        {
-            telem_cnt = 0;
-            sprintf(telem_buf,
-                    "G:%d%d%d%d%d%d%d%d T:%d,%d S:%d,%d P:%d,%d ST:%d C:%d\n",
-                    huidu_value[0], huidu_value[1], huidu_value[2], huidu_value[3],
-                    huidu_value[4], huidu_value[5], huidu_value[6], huidu_value[7],
-                    (int)target_speed_1, (int)target_speed_2,
-                    (int)speed_1, (int)speed_2,
-                    (int)PWM_1_duty, (int)PWM_2_duty,
-                    (int)g_track_state, (int)g_cross_count);
-            UART_send_string(debug_INST, telem_buf);
-        }
-        delay_ms(100);
+        /* 第一行：8 位灰度（和 alcar.3 能打印的写法一致） */
+        sprintf(telem_buf, "%d%d%d%d%d%d%d%d\n",
+                huidu_value[0], huidu_value[1], huidu_value[2], huidu_value[3],
+                huidu_value[4], huidu_value[5], huidu_value[6], huidu_value[7]);
+        UART_send_string(debug_INST, telem_buf);
+
+        /* 第二行：目标 / 实际 / PWM / 状态 / 十字计数（参数少，单独一行） */
+        sprintf(telem_buf, "T:%d,%d S:%d,%d P:%d,%d ST:%d C:%d\n",
+                (int)target_speed_1, (int)target_speed_2,
+                (int)speed_1, (int)speed_2,
+                (int)PWM_1_duty, (int)PWM_2_duty,
+                (int)g_track_state, (int)g_cross_count);
+        UART_send_string(debug_INST, telem_buf);
+
+        delay_ms(500);
     }
 }

@@ -63,7 +63,8 @@ typedef enum
     ST_LOST,        /* 丢线 */
     ST_TURN_L,      /* 左直角转弯 */
     ST_TURN_R,      /* 右直角转弯 */
-    ST_CROSS        /* 十字/起跑线 */
+    ST_CROSS,       /* 十字/起跑线 */
+    ST_FINISH       /* 跑够圈数，停车 */
 } track_state_t;
 
 static const int8_t huidu_weight[8] = {-4, -3, -2, -1, 1, 2, 3, 4};
@@ -76,6 +77,7 @@ static float   last_err  = 0.0f;
 
 static uint16_t cross_count  = 0;  /* 十字/起跑线计数 */
 static uint8_t  cross_locked = 0;  /* 防止一次全黑重复计数 */
+static uint8_t  armed        = 0;  /* 先看见过正常线之后才开始计圈，避免起跑线被算第 1 圈 */
 
 /* 调试遥测用：main.c 通过这两个变量看状态机和圈数 */
 volatile uint8_t  g_track_state = 0;
@@ -95,6 +97,7 @@ volatile uint16_t g_cross_count = 0;
 #define CROSS_CONFIRM    3       /* 连续 3 个周期全黑确认 */
 #define CROSS_TIME       30      /* 300ms 直行通过十字 */
 #define CROSS_SPEED      (LINE_BASE_SPEED * 0.6f)
+#define TARGET_LAPS      3       /* 跑够 3 圈停车（起跑线不计，见 armed） */
 
 /* 加权误差 + PD：输出左右轮目标速度 */
 static void line_follow_pd(uint8_t n, int16_t wsum)
@@ -177,16 +180,28 @@ void adjust_motor(void)
     case ST_LINE:
         if (n == 8)
         {
-            if (!cross_locked)
-            {
-                cross_locked = 1;
-                cross_count++;
-            }
             if (++state_cnt >= CROSS_CONFIRM)
             {
-                track_state = ST_CROSS;
+                /* 连续 3 帧全黑才计数，避免单帧噪声多算一圈 */
+                if (armed && !cross_locked)
+                {
+                    cross_locked = 1;
+                    cross_count++;
+
+                    if (cross_count >= TARGET_LAPS)
+                    {
+                        /* 跑够圈数：刹停，状态保持到重新上电 */
+                        track_state = ST_FINISH;
+                        target_speed_1 = 0.0f;
+                        target_speed_2 = 0.0f;
+                        motor_set_direction(1, 0);
+                        motor_set_direction(2, 0);
+                        break;
+                    }
+                }
                 state_cnt = 0;
                 last_err = 0.0f;
+                track_state = ST_CROSS;
                 target_speed_1 = CROSS_SPEED;
                 target_speed_2 = CROSS_SPEED;
             }
@@ -236,6 +251,7 @@ void adjust_motor(void)
         {
             state_cnt = 0;
             cross_locked = 0;
+            armed = 1;
             line_follow_pd(n, wsum);
         }
         break;
@@ -322,6 +338,13 @@ void adjust_motor(void)
             state_cnt = 0;
             /* 如果还全黑，cross_locked 保持 1，避免重复计数 */
         }
+        break;
+
+    case ST_FINISH:
+        target_speed_1 = 0.0f;
+        target_speed_2 = 0.0f;
+        motor_set_direction(1, 0);
+        motor_set_direction(2, 0);
         break;
 
     default:

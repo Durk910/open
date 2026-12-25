@@ -42,6 +42,10 @@
 /* 1 = 串口最小测试，0 = 正常整车程序 */
 #define UART_MIN_TEST  0
 
+/* 死区测试：1 = 开环占空比爬坡，0 = 正常 */
+#define DEADZONE_TEST  0
+#define DZ_DIR         1   /* 1 正转，2 反转 */
+
 int status = 0;
 extern float target_speed_1;
 extern float  target_speed_2;//声明不可定义数据，只可以在下面定义，extern是声明的意思，声明在别的文件中定义过了
@@ -50,6 +54,7 @@ extern float speed_1, speed_2;
 extern float PWM_1_duty, PWM_2_duty;
 extern volatile uint8_t  g_track_state;
 extern volatile uint16_t g_cross_count;
+extern volatile int32_t  enc_total_1, enc_total_2;
 
 
 
@@ -66,6 +71,27 @@ int main(void)
     {
         UART_send_string(debug_INST, "HELLO\n");
         delay_ms(500);
+    }
+#endif
+
+#if DEADZONE_TEST
+    /* ===== 开环占空比爬坡：找电机起转的最小占空比 ===== */
+    {
+        static char dz_buf[32];
+        /* 测试模式跳过了 motor_init，需要手动开 STBY 和 PWM 定时器 */
+        DL_GPIO_setPins(DC_MOTOR_STBY_PORT, DC_MOTOR_STBY_PIN);
+        DL_Timer_startCounter(PWMAB_INST);
+        motor_set_direction(1, DZ_DIR);
+        motor_set_direction(2, DZ_DIR);
+        for (uint16_t d = 0; d <= 400; d += 25)
+        {
+            motor_set_duty(1, d);
+            motor_set_duty(2, d);
+            sprintf(dz_buf, "D:%d\n", (int)d);
+            UART_send_string(debug_INST, dz_buf);
+            delay_ms(1000);
+        }
+        while (1) { delay_ms(1000); }
     }
 #endif
 
@@ -119,6 +145,10 @@ int main(void)
                 (int)speed_1, (int)speed_2,
                 (int)PWM_1_duty, (int)PWM_2_duty,
                 (int)g_track_state, (int)g_cross_count);
+        UART_send_string(debug_INST, telem_buf);
+
+        /* 第三行：编码器累计计数（标定用，不清零） */
+        sprintf(telem_buf, "E:%d,%d\n", (int)enc_total_1, (int)enc_total_2);
         UART_send_string(debug_INST, telem_buf);
 
         delay_ms(500);

@@ -37,9 +37,20 @@ float limit_duty(float duty)//限制电机占空比函数（双向）
     return duty;
 }
 
+/* 死区补偿：实测 M4 后填写；0 = 不启用 */
+#define MOTOR_DUTY_DZ  400.0f
+
 void motor_set_duty(uint8_t motor_id, uint32_t duty)//设置电机占空比函数
 {
-    duty = (uint32_t)limit_duty((float)duty);
+    float duty_f = limit_duty((float)duty);
+
+    /* 死区补偿：非 0 且小于死区时抬到死区下限（0 保持 0 = 真停） */
+    if (duty_f > 0.0f && duty_f < MOTOR_DUTY_DZ)
+    {
+        duty_f = MOTOR_DUTY_DZ;
+    }
+
+    duty = (uint32_t)duty_f;
     if(motor_id == 1){
         DL_Timer_setCaptureCompareValue(PWMAB_INST, duty, GPIO_PWMAB_C0_IDX);
     }

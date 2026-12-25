@@ -10,6 +10,10 @@ uint8_t get_key_state(uint32_t key) {
 volatile int32_t counter_1_A = 0;
 volatile int32_t counter_2_A = 0;
 
+/* 累计计数：不清零，用于标定每圈脉冲数（M1） */
+volatile int32_t enc_total_1 = 0;
+volatile int32_t enc_total_2 = 0;
+
 void GROUP1_IRQHandler()
 {
     switch (DL_GPIO_getPendingInterrupt(GPIOB))
@@ -25,9 +29,13 @@ void GROUP1_IRQHandler()
     case DC_MOTOR_BA_IIDX:
         /* A 相上升沿时读 B 相电平判方向 */
         if (DL_GPIO_readPins(DC_MOTOR_BB_PORT, DC_MOTOR_BB_PIN) & DC_MOTOR_BB_PIN)
-            counter_2_A++;      /* 正转 */
+        {
+            counter_2_A++; enc_total_2++;
+        }
         else
-            counter_2_A--;      /* 反转 */
+        {
+            counter_2_A--; enc_total_2--;
+        }
         break;
 
     default:
@@ -39,9 +47,13 @@ void GROUP1_IRQHandler()
     case DC_MOTOR_AA_IIDX:
         /* A 相上升沿时读 B 相电平判方向 */
         if (DL_GPIO_readPins(DC_MOTOR_AB_PORT, DC_MOTOR_AB_PIN) & DC_MOTOR_AB_PIN)
-            counter_1_A++;      /* 正转 */
+        {
+            counter_1_A++; enc_total_1++;
+        }
         else
-            counter_1_A--;      /* 反转 */
+        {
+            counter_1_A--; enc_total_1--;
+        }
         break;
     
     default:
